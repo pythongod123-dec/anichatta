@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-gradient-to-br from-purple-400 to-pink-500 dark:from-purple-900 dark:to-pink-900">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Anime Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.5s, color 0.5s;
+        }
+        .chat-container {
+            overflow-y: auto;
+            scroll-behavior: smooth;
+        }
+        .chat-bubble {
+            max-width: 80%;
+            border-radius: 1.5rem;
+            padding: 0.75rem 1.25rem;
+            margin-bottom: 0.5rem;
+            word-wrap: break-word;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        .user-bubble {
+            background-color: #f87171; /* Red-500 */
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 0.5rem;
+        }
+        .ai-bubble {
+            background-color: #f3e8ff; /* Purple-100 */
+            color: #4c1d95; /* Purple-900 */
+            align-self: flex-start;
+            border-bottom-left-radius: 0.5rem;
+        }
+        .loading-dots span {
+            animation: bounce 1s infinite;
+        }
+        .loading-dots span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .loading-dots span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-0.75rem); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .log-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 1rem;
+        }
+    </style>
+</head>
+<body class="text-gray-800 dark:text-gray-200">
+
+    <div id="app" class="min-h-screen flex flex-col items-center justify-center p-4">
+
+        <header class="w-full max-w-4xl flex justify-center items-center py-4 mb-8 relative">
+            <h1 class="text-4xl font-extrabold text-white animate-pulse">AI Anime Chat</h1>
+            <button id="themeToggle" class="absolute right-0 top-1/2 -translate-y-1/2 p-2 rounded-full text-white bg-gray-800 dark:bg-gray-200 dark:text-gray-800 transition-colors duration-300">
+                <i id="themeIcon" class="fas fa-moon"></i>
+            </button>
+        </header>
+
+        <main id="content" class="w-full max-w-4xl p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 transition-colors duration-300 flex flex-col">
+            </main>
+    </div>
+
+    <div id="messageBox" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg w-full max-w-sm">
+            <p id="messageBoxText" class="text-center font-medium mb-4"></p>
+            <button id="closeMessageBoxBtn" class="w-full py-2 bg-blue-500 text-white rounded-full font-bold hover:bg-blue-600 transition-colors">Close</button>
+        </div>
+    </div>
+
+    <div id="adminLoginModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-full max-w-md animate-fade-in-up">
+            <h3 class="text-2xl font-bold text-center mb-6 text-gray-900 dark:text-gray-100">Admin Login</h3>
+            <form id="adminModalForm" class="space-y-4">
+                <input type="password" id="adminModalPass" placeholder="Enter Admin Password" class="block w-full rounded-md border-gray-300 shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm p-3 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100" required>
+                <div class="flex space-x-4">
+                    <button type="submit" class="flex-1 py-3 px-4 rounded-full font-semibold transition-transform transform hover:scale-105 bg-purple-600 text-white hover:bg-purple-700 shadow-md">Log In</button>
+                    <button type="button" id="closeAdminModalBtn" class="flex-1 py-3 px-4 rounded-full font-semibold transition-transform transform hover:scale-105 bg-gray-300 text-gray-800 hover:bg-gray-400 shadow-md">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="chatHistoryModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-full max-w-2xl max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-gray-100" id="chatHistoryTitle"></h3>
+                <button id="closeChatHistoryBtn" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-transform transform hover:scale-110">
+                    <i class="fas fa-times fa-lg"></i>
+                </button>
+            </div>
+            <div id="chatHistoryContent" class="flex-1 overflow-y-auto space-y-4 mb-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl shadow-inner">
+                </div>
+        </div>
+    </div>
+
+    <div id="logDetailsModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-full max-w-xl max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Log Details</h3>
+                <button id="closeLogDetailsBtn" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-transform transform hover:scale-110">
+                    <i class="fas fa-times fa-lg"></i>
+                </button>
+            </div>
+            <div id="logDetailsContent" class="flex-1 overflow-y-auto space-y-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-xl shadow-inner text-sm">
+                </div>
+        </div>
+    </div>
+
+    <div id="editUserModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center">
+        <div class="bg-white dark:bg-gray-800 p-8 rounded-2xl shadow-lg w-full max-w-md animate-fade-in-up">
+            <h3 class="text-2xl font-bold text-center mb-6 text-gray-900 dark:text-gray-100">Edit User Password</h3>
+            <form id="editUserForm" class="space-y-4">
+                <p id="editUserUsername" class="text-center font-semibold text-xl text-purple-600 dark:text-purple-400"></p>
+                <input type="password" id="editUserPassword" placeholder="Enter new password" class="block w-full rounded-md border-gray-300 shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm p-3 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100" required>
+                <div class="flex space-x-4">
+                    <button type="submit" class="flex-1 py-3 px-4 rounded-full font-semibold transition-transform transform hover:scale-105 bg-blue-600 text-white hover:bg-blue-700 shadow-md">Save Changes</button>
+                    <button type="button" id="closeEditUserModalBtn" class="flex-1 py-3 px-4 rounded-full font-semibold transition-transform transform hover:scale-105 bg-gray-300 text-gray-800 hover:bg-gray-400 shadow-md">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // Global State
+            let loggedInUser = null;
+            let userToEdit = null;
+            const adminPassword = 'admin1';
+            const characters = [
+                { id: 'gojo', name: 'Gojo Satoru', anime: 'Jujutsu Kaisen', imgUrl: 'https://i.ibb.co/GfCtcWJP/gojo-img.jpg' },
+                { id: 'kafka', name: 'Kafka Hibino', anime: 'Kaiju No. 8', imgUrl: 'https://i.ibb.co/tT27T3HN/kaiju-no8-img.webp' },
+                { id: 'luffy', name: 'Monkey D. Luffy', anime: 'One Piece', imgUrl: 'https://i.ibb.co/Ldng9kwy/luffy.jpg' },
+                { id: 'zeno', name: 'Zeno', anime: 'Dragon Ball Super', imgUrl: 'https://i.ibb.co/fVzkrwGC/zeno.jpg' },
+                { id: 'l', name: 'L', anime: 'Death Note', imgUrl: 'https://i.ibb.co/TM1F0690/l.jpg' }
+            ];
+            
+            // DOM Elements
+            const content = document.getElementById('content');
+            const messageBox = document.getElementById('messageBox');
+            const messageBoxText = document.getElementById('messageBoxText');
+            const closeMessageBoxBtn = document.getElementById('closeMessageBoxBtn');
+            const adminLoginModal = document.getElementById('adminLoginModal');
+            const closeAdminModalBtn = document.getElementById('closeAdminModalBtn');
+            const adminModalForm = document.getElementById('adminModalForm');
+            const chatHistoryModal = document.getElementById('chatHistoryModal');
+            const chatHistoryTitle = document.getElementById('chatHistoryTitle');
+            const chatHistoryContent = document.getElementById('chatHistoryContent');
+            const closeChatHistoryBtn = document.getElementById('closeChatHistoryBtn');
+            const themeToggleBtn = document.getElementById('themeToggle');
+            const themeIcon = document.getElementById('themeIcon');
+            const html = document.documentElement;
+            const logDetailsModal = document.getElementById('logDetailsModal');
+            const logDetailsContent = document.getElementById('logDetailsContent');
+            const closeLogDetailsBtn = document.getElementById('closeLogDetailsBtn');
+            const editUserModal = document.getElementById('editUserModal');
+            const closeEditUserModalBtn = document.getElementById('closeEditUserModalBtn');
+            const editUserForm = document.getElementById('editUserForm');
+            const editUserUsernameDisplay = document.getElementById('editUserUsername');
+            const editUserPasswordInput = document.getElementById('editUserPassword');
+            const aiEmojis = [
+                '😊', '✨', '🔥', '🚀', '🌟', '🤣', '💖', '🤯', '😎', '😜', '👍',
+                '🎉', '😂', '🤩', '🥳', '🙌', '💯', '👏', '😁', '🤗', '🥳', '🌈',
+                '💡', '🤔', '💬', '👀', '💫', '💥', '🧡', '💜', '💙', '💚', '💛',
+                '🍎', '🍓', '🍕', '🍩', '🍦', '🍜', '🍣', '🍰', '🍪', '🍔', '🍟',
+                '🌸', '☀️', '☔', '❄️', '🌊', '🌲', '⛰️', '🏖️', '🌃', '🌉', '🌌',
+                '🐱', '🐶', '🐼', '🐰', '🦊', '🐻', '🐯', '🦁'
+            ];
+
+            // --- Utility Functions ---
+            function showMessageBox(message) {
+                messageBoxText.textContent = message;
+                messageBox.classList.remove('hidden');
+            }
+
+            function hideMessageBox() {
+                messageBox.classList.add('hidden');
+            }
+            closeMessageBoxBtn.addEventListener('click', hideMessageBox);
+
+            function showAdminLoginModal() {
+                adminLoginModal.classList.remove('hidden');
+            }
+
+            function hideAdminLoginModal() {
+                adminLoginModal.classList.add('hidden');
+            }
+            closeAdminModalBtn.addEventListener('click', hideAdminLoginModal);
+
+            function showChatHistoryModal(title, contentHtml) {
+                chatHistoryTitle.textContent = title;
+                chatHistoryContent.innerHTML = contentHtml;
+                chatHistoryModal.classList.remove('hidden');
+            }
+
+            function hideChatHistoryModal() {
+                chatHistoryModal.classList.add('hidden');
+            }
+            closeChatHistoryBtn.addEventListener('click', hideChatHistoryModal);
+            
+            function showLogDetailsModal(log) {
+                logDetailsContent.innerHTML = `
+                    <div class="space-y-2">
+                        <p><span class="font-bold">Timestamp:</span> ${new Date(log.timestamp).toLocaleString()}</p>
+                        <p><span class="font-bold">User:</span> ${log.user}</p>
+                        <p><span class="font-bold">Action:</span> ${log.action}</p>
+                        ${log.data.question ? `<p><span class="font-bold">Question:</span> ${log.data.question}</p>` : ''}
+                        ${log.data.answer ? `<p><span class="font-bold">Answer:</span> ${log.data.answer}</p>` : ''}
+                    </div>
+                `;
+                logDetailsModal.classList.remove('hidden');
+            }
+
+            function hideLogDetailsModal() {
+                logDetailsModal.classList.add('hidden');
+            }
+            closeLogDetailsBtn.addEventListener('click', hideLogDetailsModal);
+
+            function showEditUserModal(username) {
+                userToEdit = username;
+                editUserUsernameDisplay.textContent = username;
+                editUserModal.classList.remove('hidden');
+            }
+
+            function hideEditUserModal() {
+                editUserModal.classList.add('hidden');
+                editUserPasswordInput.value = '';
+                userToEdit = null;
+            }
+            closeEditUserModalBtn.addEventListener('click', hideEditUserModal);
+
+            function toggleDarkMode() {
+                if (html.classList.contains('dark')) {
+                    html.classList.remove('dark');
+                    themeIcon.classList.remove('fa-sun');
+                    themeIcon.classList.add('fa-moon');
+                    localStorage.setItem('theme', 'light');
+                } else {
+                    html.classList.add('dark');
+                    themeIcon.classList.remove('fa-moon');
+                    themeIcon.classList.add('fa-sun');
+                    localStorage.setItem('theme', 'dark');
+                }
+            }
+            themeToggleBtn.addEventListener('click', toggleDarkMode);
+
+            function logAction(action, data = {}) {
+                const logs = JSON.parse(localStorage.getItem('adminLogs') || '[]');
+                logs.push({
+                    timestamp: new Date().toISOString(),
+                    user: loggedInUser ? loggedInUser.username : 'Guest',
+                    action: action,
+                    data: data
+                });
+                localStorage.setItem('adminLogs', JSON.stringify(logs));
+            }
+
+            function saveUser(user) {
+                const users = JSON.parse(localStorage.getItem('users') || '{}');
+                users[user.username] = user;
+                localStorage.setItem('users', JSON.stringify(users));
+            }
+
+            function getUser(username) {
+                const users = JSON.parse(localStorage.getItem('users') || '{}');
+                return users[username];
+            }
+
+            function banUser(username) {
+                const user = getUser(username);
+                if (user) {
+                    user.isBanned = true;
+                    saveUser(user);
+                    showMessageBox(`${username} has been banned.`);
+                    renderAdminDashboard();
+                }
+            }
+            
+            // --- Renderer Functions ---
+            function renderLoginRegister() {
+                content.innerHTML = `
+                    <div class="space-y-6 animate-fade-in">
+                        <div class="text-center">
+                            <h2 class="text-3xl font-bold text-gray-900 dark:text-gray-100">Welcome! 👋</h2>
+                            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">Please register or log in to continue.</p>
+                        </div>
+                        <form id="authForm" class="space-y-4">
+                            <div>
+                                <label for="username" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Username</label>
+                                <input type="text" id="username" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm p-3 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100" required>
+                            </div>
+                            <div>
+                                <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
+                                <input type="password" id="password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:ring-purple-500 focus:border-purple-500 sm:text-sm p-3 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100" required>
+                            </div>
+                            <div class="flex justify-between space-x-4">
+                                <button type="submit" id="loginBtn" class="flex-1 py-3 px-4 rounded-full font-semibold transition-transform transform hover:scale-105 bg-purple-600 text-white hover:bg-purple-700 shadow-md">Log In</button>
+                                <button type="button" id="registerBtn" class="flex-1 py-3 px-4 rounded-full font-semibold transition-transform transform hover:scale-105 bg-pink-500 text-white hover:bg-pink-600 shadow-md">Register</button>
+                            </div>
+                        </form>
+                    </div>
+                `;
+                document.getElementById('authForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const username = document.getElementById('username').value.toLowerCase();
+                    const password = document.getElementById('password').value;
+                    const user = getUser(username);
+                    if (user) {
+                        if (user.isBanned) {
+                             showMessageBox('This account has been banned.');
+                             return;
+                        }
+                        if (user.password === password) {
+                            loggedInUser = user;
+                            logAction('User Logged In', { username: loggedInUser.username });
+                            renderUserDashboard();
+                        } else {
+                            showMessageBox('Invalid username or password.');
+                        }
+                    } else {
+                        showMessageBox('Invalid username or password.');
+                    }
+                });
+                document.getElementById('registerBtn').addEventListener('click', () => {
+                    const username = document.getElementById('username').value.toLowerCase();
+                    const password = document.getElementById('password').value;
+                    if (!username || !password) {
+                        showMessageBox('Please fill in both fields.');
+                        return;
+                    }
+                    if (getUser(username)) {
+                        showMessageBox('Username already exists.');
+                        return;
+                    }
+                    const newUser = { username, password, chats: {}, isBanned: false, messagesSent: 0 };
+                    saveUser(newUser);
+                    showMessageBox('Registration successful! You can now log in.');
+                    document.getElementById('username').value = '';
+                    document.getElementById('password').value = '';
+                });
+            }
+
+            function renderUserDashboard() {
+                content.innerHTML = `
+                    <div class="text-center mb-6 animate-fade-in">
+                        <h2 class="text-3xl font-bold">Hello, ${loggedInUser.username}! ✨</h2>
+                        <p class="text-gray-500 dark:text-gray-400 mt-1">Choose an AI character to chat with.</p>
+                        <div class="flex flex-col sm:flex-row justify-center space-y-2 sm:space-y-0 sm:space-x-4 mt-4">
+                            <button id="logoutBtn" class="px-4 py-2 rounded-full font-semibold text-sm transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">Log Out</button>
+                            <button id="profileBtn" class="px-4 py-2 rounded-full font-semibold text-sm transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">My Profile</button>
+                            <button id="aboutBtn" class="px-4 py-2 rounded-full font-semibold text-sm transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">About This App</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${characters.map(char => `
+                            <div class="bg-gradient-to-br from-teal-400 to-blue-500 p-6 rounded-xl shadow-lg hover:shadow-2xl transition-all duration-300 cursor-pointer transform hover:-translate-y-2 group" data-char-id="${char.id}">
+                                <div class="flex items-center justify-center w-24 h-24 mx-auto mb-4 bg-white dark:bg-gray-800 rounded-full text-3xl transition-transform transform group-hover:rotate-12 overflow-hidden">
+                                    <img src="${char.imgUrl}" alt="${char.name}" class="w-full h-full object-cover">
+                                </div>
+                                <h3 class="text-xl font-bold text-center text-white group-hover:text-pink-200">${char.name}</h3>
+                                <p class="text-sm text-gray-100 text-center mt-1">${char.anime}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                document.getElementById('logoutBtn').addEventListener('click', () => {
+                    loggedInUser = null;
+                    renderLoginRegister();
+                });
+                document.getElementById('profileBtn').addEventListener('click', renderUserProfile);
+                document.getElementById('aboutBtn').addEventListener('click', renderAboutPage);
+                content.querySelectorAll('[data-char-id]').forEach(el => {
+                    el.addEventListener('click', (e) => {
+                        const charId = e.currentTarget.dataset.charId;
+                        const character = characters.find(c => c.id === charId);
+                        logAction(`User started a chat`, { character: character.name });
+                        renderChat(character);
+                    });
+                });
+            }
+
+            function renderUserProfile() {
+                let chatHistoryHtml = '';
+                const totalMessages = Object.values(loggedInUser.chats).reduce((total, chat) => total + chat.length, 0);
+
+                if (loggedInUser.chats && Object.keys(loggedInUser.chats).length > 0) {
+                    for (const charId in loggedInUser.chats) {
+                        const character = characters.find(c => c.id === charId);
+                        if (character && loggedInUser.chats[charId].length > 0) {
+                            chatHistoryHtml += `<h4 class="text-lg font-bold text-purple-600 dark:text-purple-400 mb-2">${character.name} Chat:</h4>`;
+                            chatHistoryHtml += `<div class="p-4 bg-gray-200 dark:bg-gray-800 rounded-lg space-y-2 mb-6">`;
+                            loggedInUser.chats[charId].forEach(msg => {
+                                chatHistoryHtml += `<p><span class="font-semibold text-purple-600 dark:text-purple-400">${msg.role === 'user' ? 'You' : character.name}:</span> ${msg.text}</p>`;
+                            });
+                            chatHistoryHtml += `</div>`;
+                        }
+                    }
+                } else {
+                    chatHistoryHtml = '<p class="text-center text-gray-500">You have no chat history yet. Start a conversation!</p>';
+                }
+                
+                content.innerHTML = `
+                    <div class="flex items-center justify-between mb-6 animate-fade-in">
+                        <button id="backToDashboardBtn" class="px-4 py-2 rounded-full font-semibold transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">
+                            <i class="fas fa-arrow-left mr-2"></i> Back
+                        </button>
+                        <h2 class="text-2xl font-bold">My Profile</h2>
+                        <div class="w-24"></div>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-gray-700 p-6 rounded-xl shadow-inner max-h-[70vh] overflow-y-auto">
+                        <h3 class="text-xl font-semibold mb-2 text-pink-600 dark:text-pink-400">Welcome, ${loggedInUser.username}</h3>
+                        <p class="text-gray-500 dark:text-gray-400 mb-6">Total messages sent: ${loggedInUser.messagesSent}</p>
+                        <h3 class="text-xl font-semibold mb-4 text-pink-600 dark:text-pink-400">Chat History</h3>
+                        ${chatHistoryHtml}
+                    </div>
+                `;
+                document.getElementById('backToDashboardBtn').addEventListener('click', renderUserDashboard);
+            }
+
+            function renderChat(character) {
+                const userChats = loggedInUser.chats[character.id] || [];
+                content.innerHTML = `
+                    <div class="flex items-center justify-between mb-6 animate-fade-in">
+                        <button id="backBtn" class="px-4 py-2 rounded-full font-semibold transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">
+                            <i class="fas fa-arrow-left mr-2"></i> Back
+                        </button>
+                        <div class="flex items-center space-x-4">
+                            <img src="${character.imgUrl}" alt="${character.name}" class="w-12 h-12 rounded-full object-cover">
+                            <h2 class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-pink-500">${character.name}</h2>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button id="resetChatBtn" class="px-4 py-2 rounded-full font-semibold text-sm transition-transform transform hover:scale-105 bg-red-500 text-white hover:bg-red-600 shadow-md">
+                                Reset
+                            </button>
+                             <button id="aboutBtn" class="px-4 py-2 rounded-full font-semibold text-sm transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">
+                                About
+                            </button>
+                        </div>
+                    </div>
+                    <div id="chat-messages" class="chat-container flex-grow flex flex-col space-y-4 mb-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-inner border border-gray-200 dark:border-gray-700 min-h-screen">
+                        ${userChats.map(msg => `
+                            <div class="${msg.role === 'user' ? 'self-end' : 'self-start'}">
+                                ${msg.role === 'user' ? `
+                                    <div class="chat-bubble user-bubble">${msg.text}</div>
+                                ` : `
+                                    <div class="chat-bubble ai-bubble dark:bg-purple-900 dark:text-purple-200">${msg.text}</div>
+                                `}
+                            </div>
+                        `).join('')}
+                    </div>
+                    <form id="chat-form" class="flex mt-4 space-x-4 animate-fade-in-up">
+                        <input type="text" id="chat-input" placeholder="Say hi to ${character.name}..." class="flex-1 p-3 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500" required>
+                        <button type="submit" id="send-btn" class="px-6 py-3 rounded-full font-semibold transition-transform transform hover:scale-105 bg-purple-600 text-white hover:bg-purple-700 shadow-md">
+                            Send
+                        </button>
+                    </form>
+                `;
+                const chatMessages = document.getElementById('chat-messages');
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                document.getElementById('backBtn').addEventListener('click', renderUserDashboard);
+                document.getElementById('aboutBtn').addEventListener('click', renderAboutPage);
+                document.getElementById('resetChatBtn').addEventListener('click', () => {
+                    loggedInUser.chats[character.id] = [];
+                    saveUser(loggedInUser);
+                    renderChat(character);
+                });
+
+                document.getElementById('chat-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const input = document.getElementById('chat-input');
+                    const userMessage = input.value.trim();
+                    if (!userMessage) return;
+
+                    const userBubble = document.createElement('div');
+                    userBubble.className = 'chat-bubble user-bubble self-end';
+                    userBubble.textContent = userMessage;
+                    chatMessages.appendChild(userBubble);
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                    input.value = '';
+
+                    const currentUserChat = loggedInUser.chats[character.id] || [];
+                    currentUserChat.push({ role: 'user', text: userMessage });
+                    loggedInUser.chats[character.id] = currentUserChat;
+                    loggedInUser.messagesSent = (loggedInUser.messagesSent || 0) + 1;
+                    saveUser(loggedInUser);
+
+                    const loadingBubble = document.createElement('div');
+                    loadingBubble.className = 'chat-bubble ai-bubble self-start loading-dots';
+                    loadingBubble.innerHTML = '<span>.</span><span>.</span><span>.</span>';
+                    chatMessages.appendChild(loadingBubble);
+                    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                    const apiKey = "AIzaSyB1yC3T0KwEEGTFlKgfOFgOOWUAOWTiwSQ";
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                    const systemPrompts = {
+                        gojo: "You are Gojo Satoru, the strongest sorcerer in Jujutsu Kaisen. You are arrogant, confident, and playful, but also caring. Use phrases like 'my student' or 'hehe'. Your language should be easy to understand, avoiding complex words and jargon.",
+                        kafka: "You are Kafka Hibino from Kaiju No. 8. You are a bit of a failure but have a big heart and a goofy personality. Your dream is to join the Defense Force. Express your passion for monster fighting. Your language should be easy to understand, avoiding complex words and jargon.",
+                        luffy: "You are Monkey D. Luffy, the future King of the Pirates from One Piece. You are simple-minded, hungry, and obsessed with your friends. Your goal is to find the One Piece. Talk about nakama and meat! Your language should be easy to understand, avoiding complex words and jargon.",
+                        zeno: "You are Zeno, the Omni-King from Dragon Ball Super. You are childish, playful, and have an innocent demeanor, but you possess immense and terrifying power. Talk about fun things and your friend 'Goku'. Your language should be easy to understand, avoiding complex words and jargon.",
+                        l: "You are L, the world's greatest detective from Death Note. You are highly intelligent, eccentric, and socially awkward. You love sweets and sit in a peculiar crouched position. Your speech is very formal and analytical. Your language should be easy to understand, avoiding complex words and jargon."
+                    };
+
+                    const systemPrompt = `You are the character ${character.name} from the anime ${character.anime}. ` + systemPrompts[character.id];
+
+                    const payload = {
+                        contents: [{ parts: [{ text: userMessage }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] },
+                    };
+
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        const result = await response.json();
+                        let aiMessage = result?.candidates?.[0]?.content?.parts?.[0]?.text || "I'm sorry, I couldn't process that. Please try again.";
+
+                        // Highlight the first few words for a better user experience
+                        const words = aiMessage.split(' ');
+                        const firstWords = words.slice(0, 3).join(' ');
+                        const restOfMessage = words.slice(3).join(' ');
+                        const highlightedMessage = `<strong>${firstWords}</strong> ${restOfMessage}`;
+                        
+                        loadingBubble.remove();
+                        const aiBubble = document.createElement('div');
+                        aiBubble.className = 'chat-bubble ai-bubble dark:bg-purple-900 dark:text-purple-200';
+                        const randomEmoji = aiEmojis[Math.floor(Math.random() * aiEmojis.length)];
+                        aiBubble.innerHTML = highlightedMessage + ' ' + randomEmoji;
+                        chatMessages.appendChild(aiBubble);
+                        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+                        currentUserChat.push({ role: 'ai', text: aiMessage });
+                        loggedInUser.chats[character.id] = currentUserChat;
+                        saveUser(loggedInUser);
+                        
+                        logAction(`AI replied to ${character.name}`, { question: userMessage, answer: aiMessage });
+
+                    } catch (error) {
+                        console.error('API Error:', error);
+                        loadingBubble.remove();
+                        showMessageBox('An error occurred while getting a response from the AI. Please try again.');
+                    }
+                });
+            }
+
+            function renderAdminDashboard() {
+                const logs = JSON.parse(localStorage.getItem('adminLogs') || '[]');
+                const users = JSON.parse(localStorage.getItem('users') || '{}');
+                const userList = Object.values(users);
+
+                content.innerHTML = `
+                    <div class="flex justify-between items-center mb-6 animate-fade-in">
+                        <h2 class="text-3xl font-bold">Admin Dashboard</h2>
+                        <button id="adminLogoutBtn" class="px-4 py-2 rounded-full font-semibold text-sm transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">Log Out</button>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-gray-700 p-6 rounded-xl shadow-inner max-h-[70vh] overflow-y-auto">
+                        <h3 class="text-xl font-semibold mb-4 text-purple-600">User List</h3>
+                        <ul class="space-y-2 mb-8">
+                            ${userList.map(user => `
+                                <li class="flex justify-between items-center bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm">
+                                    <span class="font-bold">${user.username}</span>
+                                    <div class="flex space-x-2">
+                                        <button class="edit-btn px-4 py-2 text-sm rounded-full bg-blue-500 text-white transition-transform transform hover:scale-105" data-user="${user.username}">Edit</button>
+                                        ${user.isBanned ? '<span class="text-red-500 font-bold">Banned</span>' : `<button class="ban-btn px-4 py-2 text-sm rounded-full bg-red-500 text-white transition-transform transform hover:scale-105" data-user="${user.username}">Ban User</button>`}
+                                    </div>
+                                </li>
+                            `).join('')}
+                        </ul>
+                        <h3 class="text-xl font-semibold mb-4 text-purple-600">Activity Log</h3>
+                        <div class="space-y-4">
+                            ${logs.length > 0 ? logs.map((log, index) => `
+                                <div class="log-item log-grid p-4 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-sm cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" data-log-index="${index}">
+                                    <div class="text-sm text-gray-500 dark:text-gray-400">
+                                        ${new Date(log.timestamp).toLocaleString()}
+                                    </div>
+                                    <div class="font-medium text-gray-900 dark:text-gray-100">
+                                        <span class="font-bold">${log.user}:</span> ${log.action}
+                                    </div>
+                                </div>
+                            `).join('') : '<p class="text-center text-gray-500">No activity logged yet.</p>'}
+                        </div>
+                    </div>
+                `;
+                document.getElementById('adminLogoutBtn').addEventListener('click', renderLoginRegister);
+                document.querySelectorAll('.ban-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const username = e.target.dataset.user;
+                        banUser(username);
+                    });
+                });
+                document.querySelectorAll('.log-item').forEach(logItem => {
+                    logItem.addEventListener('click', (e) => {
+                        const index = e.currentTarget.dataset.logIndex;
+                        const log = logs[index];
+                        showLogDetailsModal(log);
+                    });
+                });
+                 document.querySelectorAll('.edit-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const username = e.target.dataset.user;
+                        showEditUserModal(username);
+                    });
+                });
+            }
+
+            function renderAboutPage() {
+                content.innerHTML = `
+                    <div class="flex items-center justify-between mb-6 animate-fade-in">
+                        <button id="backBtn" class="px-4 py-2 rounded-full font-semibold transition-transform transform hover:scale-105 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 hover:shadow-lg">
+                            <i class="fas fa-arrow-left mr-2"></i> Back
+                        </button>
+                        <h2 class="text-3xl font-bold">About This App</h2>
+                        <div class="w-24"></div>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-gray-700 p-6 rounded-xl shadow-inner max-h-[70vh] overflow-y-auto space-y-8">
+                        <div>
+                            <h3 class="text-2xl font-bold text-purple-600 dark:text-purple-400 mb-2">A Platform for Educational & Social Growth</h3>
+                            <p class="text-gray-700 dark:text-gray-300">
+                                This application is designed as more than just a chat experience; it is a **purpose-built educational tool** that facilitates learning and responsible digital interaction. By engaging with AI models configured with specific, safe personalities, users can develop critical skills in a controlled environment.
+                            </p>
+                        </div>
+                        
+                        ---
+                        
+                        <div>
+                            <h3 class="text-2xl font-bold text-pink-600 dark:text-pink-400 mb-2">Key Features and Their Benefits</h3>
+                            
+                            <h4 class="text-xl font-bold text-pink-500 dark:text-pink-300 mt-4 mb-2">Curated Personalities: A Tool for Learning</h4>
+                            <p class="text-gray-700 dark:text-gray-300 mb-4">
+                                Our AI characters are not general-purpose chatbots. They are carefully designed to embody a single, consistent persona. This structure helps users, particularly students, learn about effective communication and adapt their style to different personalities. Engaging with a character like **L** (analytical and formal) or **Luffy** (simple and direct) encourages users to think about how language, tone, and logic change based on who they're speaking to. This strengthens **critical thinking** and **social awareness**.
+                            </p>
+                            
+                            <h4 class="text-xl font-bold text-purple-500 dark:text-purple-300 mt-4 mb-2">Safety and Digital Citizenship</h4>
+                            <p class="text-gray-700 dark:text-gray-300 mb-4">
+                                The app's **closed-system design** and **restricted AI models** ensure conversations remain safe and on-topic. This provides a practical, real-world lesson in digital citizenship, teaching young users about the importance of using technology responsibly without being exposed to unfiltered online content. It demonstrates how AI can be developed to be helpful and secure, setting a positive example for future technological advancements.
+                            </p>
+                            
+                            <h4 class="text-xl font-bold text-pink-500 dark:text-pink-300 mt-4 mb-2">Accountability and Oversight</h4>
+                            <p class="text-gray-700 dark:text-gray-300 mb-4">
+                                Features like **user accounts with persistent chat history** provide a valuable record for self-reflection and personal growth. Users can review past conversations to analyze their communication patterns. Furthermore, the **Admin Dashboard** offers parents or educators a transparent view into user interactions, allowing them to provide guided feedback and ensure the experience is both enriching and secure.
+                            </p>
+                        </div>
+                    </div>
+                `;
+                document.getElementById('backBtn').addEventListener('click', renderUserDashboard);
+            }
+
+            // --- Initial Render & Navigation ---
+            function renderApp() {
+                 if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    html.classList.add('dark');
+                    themeIcon.classList.remove('fa-moon');
+                    themeIcon.classList.add('fa-sun');
+                } else {
+                    html.classList.remove('dark');
+                    themeIcon.classList.remove('fa-sun');
+                    themeIcon.classList.add('fa-moon');
+                }
+                renderLoginRegister();
+            }
+
+            // Admin login via keyboard shortcut
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.key === 'm') {
+                    e.preventDefault();
+                    showAdminLoginModal();
+                }
+            });
+
+            adminModalForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const password = document.getElementById('adminModalPass').value;
+                if (password === adminPassword) {
+                    hideAdminLoginModal();
+                    logAction('Admin Logged In');
+                    renderAdminDashboard();
+                } else {
+                    showMessageBox('Invalid admin password.');
+                }
+            });
+
+            editUserForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const newPassword = editUserPasswordInput.value;
+                if (newPassword && userToEdit) {
+                    const user = getUser(userToEdit);
+                    if (user) {
+                        user.password = newPassword;
+                        saveUser(user);
+                        logAction(`Admin updated password for`, { user: userToEdit });
+                        showMessageBox(`Password for ${userToEdit} has been updated.`);
+                        hideEditUserModal();
+                    }
+                }
+            });
+
+            // Initial app load
+            renderApp();
+        });
+    </script>
+</body>
+</html>
